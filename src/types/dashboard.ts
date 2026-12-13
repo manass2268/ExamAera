@@ -13,6 +13,7 @@ export interface QuestionPaperSummary {
   formatType: InstitutionFormat;
   lastUpdated: string;
   status: PaperStatus;
+  questionsData?: PaperQuestionsState;
 }
 
 export interface DashboardMetrics {
@@ -27,4 +28,24 @@ export interface TeacherProfile {
   department: string;
   institutionName: string;
   supportedFormats: InstitutionFormat[];
+}
+
+export interface CreatePaperMetadata {
+  examType: ExamType;
+  course: string;
+  year: string;
+  subject: string;
+  subjectCode: string;
+}
+
+export interface SectionCQuestionPair {
+  questionNumber: 3 | 4 | 5 | 6 | 7;
+  a: string;
+  b: string;
+}
+
+export interface PaperQuestionsState {
+  sectionA: string[]; // 7 parts: (a) to (g)
+  sectionB: string[]; // 5 parts: (a) to (e)
+  sectionC: SectionCQuestionPair[]; // Q3 to Q7, each with (a) and (b)
 }

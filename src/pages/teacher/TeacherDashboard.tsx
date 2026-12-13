@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Plus,
   FileText,
@@ -7,31 +8,36 @@ import {
   Eye,
   Info,
   Search,
-  RefreshCw,
+  Trash2,
   ArrowUpRight,
+  FolderOpen,
 } from 'lucide-react';
-import { MOCK_RECENT_PAPERS } from '../../data/mockTeacherDashboard';
 import type {
+  CreatePaperMetadata,
   ExamType,
   PaperStatus,
   QuestionPaperSummary,
 } from '../../types/dashboard';
 import { PaperPreviewModal } from '../../components/papers/PaperPreviewModal';
+import { CreatePaperModal } from '../../components/papers/CreatePaperModal';
 
-const STORAGE_KEY = 'examinara_teacher_papers_v1';
+const STORAGE_KEY = 'examinara_teacher_papers_live_v1';
 
 export const TeacherDashboard: React.FC = () => {
+  const navigate = useNavigate();
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+
   const [papers, setPapers] = useState<QuestionPaperSummary[]>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) return parsed;
       }
     } catch {
-      // Fallback to mock data
+      // Fallback to blank array
     }
-    return MOCK_RECENT_PAPERS;
+    return [];
   });
 
   const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
@@ -49,7 +55,6 @@ export const TeacherDashboard: React.FC = () => {
     }
   }, [papers]);
 
-  // Real-time calculated metrics from current papers list
   const metrics = useMemo(() => {
     const totalPapers = papers.length;
     const publishedPapers = papers.filter((p) => p.status === 'Published').length;
@@ -98,16 +103,20 @@ export const TeacherDashboard: React.FC = () => {
     );
   };
 
-  const handleResetData = () => {
-    setPapers(MOCK_RECENT_PAPERS);
+  const handleClearAll = () => {
+    setPapers([]);
     localStorage.removeItem(STORAGE_KEY);
-    setNoticeMessage('Sample question papers reset to default.');
   };
 
+  // Opens the centered popup modal directly on the dashboard
   const handleCreatePaperClick = () => {
-    setNoticeMessage(
-      'Question Paper Editor will open here in the next phase. Paper layout, marks, and institution formatting (Format A & B) are handled automatically.'
-    );
+    setNoticeMessage(null);
+    setIsCreateModalOpen(true);
+  };
+
+  const handleModalContinue = (metadata: CreatePaperMetadata) => {
+    setIsCreateModalOpen(false);
+    navigate('/teacher/editor', { state: { metadata } });
   };
 
   const summaryCards = [
@@ -150,15 +159,16 @@ export const TeacherDashboard: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={handleResetData}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50"
-            title="Reset sample data"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            <span>Reset</span>
-          </button>
+          {papers.length > 0 && (
+            <button
+              type="button"
+              onClick={handleClearAll}
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>Clear All</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -171,7 +181,6 @@ export const TeacherDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* Lightweight Scope Banner */}
       {noticeMessage && (
         <div className="flex items-start justify-between gap-3 rounded-lg border border-purple-200 bg-purple-50/70 px-4 py-3 text-xs text-purple-900">
           <div className="flex items-center gap-2">
@@ -188,7 +197,7 @@ export const TeacherDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* Dynamic Summary Cards */}
+      {/* Summary Cards */}
       <section
         aria-label="Question Paper Summary"
         className="grid grid-cols-1 gap-4 sm:grid-cols-3"
@@ -198,7 +207,7 @@ export const TeacherDashboard: React.FC = () => {
           return (
             <div
               key={card.title}
-              className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-2xs transition-colors hover:border-purple-200"
+              className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-2xs"
             >
               <div>
                 <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">
@@ -236,7 +245,6 @@ export const TeacherDashboard: React.FC = () => {
             </span>
           </div>
 
-          {/* Real-Time Search & Filter Bar */}
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div className="inline-flex w-fit rounded-lg border border-slate-200 bg-slate-50 p-1">
               {(['ALL', 'Published', 'Draft'] as const).map((status) => (
@@ -282,32 +290,35 @@ export const TeacherDashboard: React.FC = () => {
           </div>
         </div>
 
-        {/* Desktop & Tablet Table View (md and above) */}
-        <div className="hidden overflow-x-auto md:block">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold tracking-wider text-slate-500 uppercase">
-                <th className="w-16 px-5 py-3.5">S.No.</th>
-                <th className="min-w-[230px] px-5 py-3.5">Subject</th>
-                <th className="px-5 py-3.5 whitespace-nowrap">Exam Type</th>
-                <th className="px-5 py-3.5 whitespace-nowrap">Course / Year</th>
-                <th className="px-5 py-3.5 whitespace-nowrap">Last Updated</th>
-                <th className="px-5 py-3.5 whitespace-nowrap">Status</th>
-                <th className="px-5 py-3.5 text-right whitespace-nowrap">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredPapers.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={7}
-                    className="px-6 py-10 text-center text-sm text-slate-500"
-                  >
-                    No question papers found matching your filters.
-                  </td>
+        {papers.length === 0 ? (
+          <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-400">
+              <FolderOpen className="h-6 w-6" />
+            </div>
+            <h3 className="mt-3 text-sm font-semibold text-slate-900">
+              No question papers yet
+            </h3>
+            <p className="mt-1 max-w-sm text-xs text-slate-500">
+              Your dashboard is ready. Created CT-1, CT-2, and PUT question papers
+              will appear here in real time.
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold tracking-wider text-slate-500 uppercase">
+                  <th className="w-16 px-5 py-3.5">S.No.</th>
+                  <th className="min-w-[230px] px-5 py-3.5">Subject</th>
+                  <th className="px-5 py-3.5 whitespace-nowrap">Exam Type</th>
+                  <th className="px-5 py-3.5 whitespace-nowrap">Course / Year</th>
+                  <th className="px-5 py-3.5 whitespace-nowrap">Last Updated</th>
+                  <th className="px-5 py-3.5 whitespace-nowrap">Status</th>
+                  <th className="px-5 py-3.5 text-right whitespace-nowrap">Actions</th>
                 </tr>
-              ) : (
-                filteredPapers.map((paper, index) => (
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredPapers.map((paper, index) => (
                   <tr
                     key={paper.id}
                     className="transition-colors duration-100 hover:bg-slate-50/80"
@@ -315,15 +326,12 @@ export const TeacherDashboard: React.FC = () => {
                     <td className="px-5 py-4 font-medium whitespace-nowrap text-slate-500">
                       {index + 1}
                     </td>
-
                     <td className="px-5 py-4">
                       <div className="font-medium text-slate-900">
                         {paper.subject}
                       </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-                        <span className="font-medium text-slate-600">
-                          {paper.subjectCode}
-                        </span>
+                      <div className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
+                        <span>{paper.subjectCode}</span>
                         <span>•</span>
                         <span className="font-medium text-purple-700">
                           {paper.formatType === 'FORMAT_A'
@@ -332,21 +340,17 @@ export const TeacherDashboard: React.FC = () => {
                         </span>
                       </div>
                     </td>
-
                     <td className="px-5 py-4 whitespace-nowrap">
                       <span className="inline-flex items-center rounded-md border border-purple-200 bg-purple-50 px-2.5 py-0.5 text-xs font-medium text-purple-700">
                         {paper.examType}
                       </span>
                     </td>
-
                     <td className="px-5 py-4 whitespace-nowrap text-slate-600">
                       {paper.courseYear}
                     </td>
-
                     <td className="px-5 py-4 text-xs whitespace-nowrap text-slate-500">
                       {paper.lastUpdated}
                     </td>
-
                     <td className="px-5 py-4 whitespace-nowrap">
                       {paper.status === 'Published' ? (
                         <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
@@ -360,14 +364,12 @@ export const TeacherDashboard: React.FC = () => {
                         </span>
                       )}
                     </td>
-
                     <td className="px-5 py-4 text-right whitespace-nowrap">
                       <div className="inline-flex items-center justify-end gap-1.5">
                         <button
                           type="button"
                           onClick={() => setPreviewPaper(paper)}
-                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
-                          title="View Paper"
+                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                         >
                           <Eye className="h-3.5 w-3.5 text-slate-500" />
                           <span>View</span>
@@ -375,8 +377,7 @@ export const TeacherDashboard: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handleToggleStatus(paper.id)}
-                          className="inline-flex items-center gap-1 rounded-md border border-purple-200 bg-purple-50/70 px-2.5 py-1.5 text-xs font-medium text-purple-700 transition-colors hover:bg-purple-100"
-                          title="Toggle Published / Draft status"
+                          className="inline-flex items-center gap-1 rounded-md border border-purple-200 bg-purple-50/70 px-2.5 py-1.5 text-xs font-medium text-purple-700 hover:bg-purple-100"
                         >
                           <ArrowUpRight className="h-3.5 w-3.5" />
                           <span>
@@ -386,84 +387,19 @@ export const TeacherDashboard: React.FC = () => {
                       </div>
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Mobile Stacked Card View (< md) */}
-        <div className="divide-y divide-slate-100 md:hidden">
-          {filteredPapers.length === 0 ? (
-            <div className="px-5 py-10 text-center text-sm text-slate-500">
-              No question papers found matching your filters.
-            </div>
-          ) : (
-            filteredPapers.map((paper, index) => (
-              <div key={paper.id} className="space-y-3 p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <span className="text-[11px] font-medium text-slate-400">
-                      #{index + 1} • {paper.subjectCode}
-                    </span>
-                    <h3 className="mt-0.5 text-sm font-semibold text-slate-900">
-                      {paper.subject}
-                    </h3>
-                  </div>
-
-                  {paper.status === 'Published' ? (
-                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                      Published
-                    </span>
-                  ) : (
-                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700">
-                      <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                      Draft
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
-                  <span className="rounded-md border border-purple-200 bg-purple-50 px-2 py-0.5 font-medium text-purple-700">
-                    {paper.examType}
-                  </span>
-                  <span className="rounded-md bg-slate-100 px-2 py-0.5 font-medium text-purple-700">
-                    {paper.formatType === 'FORMAT_A' ? 'Format A' : 'Format B'}
-                  </span>
-                  <span>{paper.courseYear}</span>
-                </div>
-
-                <div className="flex items-center justify-between pt-1">
-                  <span className="text-[11px] text-slate-400">
-                    {paper.lastUpdated}
-                  </span>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setPreviewPaper(paper)}
-                      className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
-                    >
-                      <Eye className="h-3.5 w-3.5 text-slate-500" />
-                      <span>View</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleStatus(paper.id)}
-                      className="inline-flex items-center gap-1 rounded-md border border-purple-200 bg-purple-50 px-2.5 py-1.5 text-xs font-medium text-purple-700"
-                    >
-                      <span>
-                        {paper.status === 'Draft' ? 'Publish' : 'To Draft'}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
+
+      {/* Create Question Paper Popup Modal */}
+      <CreatePaperModal
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        onContinue={handleModalContinue}
+      />
 
       <PaperPreviewModal
         paper={previewPaper}
