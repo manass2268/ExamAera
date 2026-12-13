@@ -12,7 +12,7 @@ import {
   MOCK_DASHBOARD_METRICS,
   MOCK_RECENT_PAPERS,
 } from '../../data/mockTeacherDashboard';
-import { QuestionPaperSummary } from '../../types/dashboard';
+import type { QuestionPaperSummary } from '../../types/dashboard';
 import { PaperPreviewModal } from '../../components/papers/PaperPreviewModal';
 
 export const TeacherDashboard: React.FC = () => {
